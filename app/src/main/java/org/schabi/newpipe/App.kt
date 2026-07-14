@@ -3,6 +3,7 @@ package org.schabi.newpipe
 import android.app.ActivityManager
 import android.app.Application
 import android.content.Context
+import android.os.Environment
 import android.util.Log
 import androidx.core.app.NotificationChannelCompat
 import androidx.core.app.NotificationManagerCompat
@@ -21,9 +22,11 @@ import io.reactivex.rxjava3.exceptions.OnErrorNotImplementedException
 import io.reactivex.rxjava3.exceptions.UndeliverableException
 import io.reactivex.rxjava3.functions.Consumer
 import io.reactivex.rxjava3.plugins.RxJavaPlugins
+import java.io.File
 import java.io.IOException
 import java.io.InterruptedIOException
 import java.net.SocketException
+import kotlin.jvm.java
 import org.acra.ACRA.init
 import org.acra.ACRA.isACRASenderServiceProcess
 import org.acra.config.CoreConfigurationBuilder
@@ -66,6 +69,16 @@ open class App :
     var notificationsRequested = false
         private set
 
+    object AppFiles {
+        @JvmStatic
+        lateinit var cookieFile: File
+            private set
+
+        fun init(ctx: Context) {
+            cookieFile = File(ctx.filesDir, "cookies.txt")
+        }
+    }
+
     fun setNotificationsRequested() {
         notificationsRequested = true
     }
@@ -93,13 +106,17 @@ open class App :
                 .getInt(getString(R.string.last_used_preferences_version), -1)
         isFirstRun = lastUsedPrefVersion == -1
 
+        // initialize cookies
+        AppFiles.init(this)
+
         // Initialize settings first because other initializations can use its values
         NewPipeSettings.initSettings(this)
 
         NewPipe.init(
             getDownloader(),
             Localization.getPreferredLocalization(this),
-            Localization.getPreferredContentCountry(this)
+            Localization.getPreferredContentCountry(this),
+            AppFiles.cookieFile
         )
         Localization.initPrettyTime(Localization.resolvePrettyTime())
 
@@ -124,6 +141,20 @@ open class App :
         configureRxJavaErrorHandler()
 
         YoutubeStreamExtractor.setPoTokenProvider(PoTokenProviderImpl)
+    }
+
+    object Cookie {
+        @JvmStatic
+        fun setCookies(enabled: Boolean) {
+            NewPipe.setCookieEnabled(enabled)
+        }
+
+        @JvmStatic
+        fun loadCookies(cookieFile: File?) {
+            if (cookieFile != null) {
+                NewPipe.setCookieFile(cookieFile)
+            }
+        }
     }
 
     override fun newImageLoader(context: Context): ImageLoader = ImageLoader
