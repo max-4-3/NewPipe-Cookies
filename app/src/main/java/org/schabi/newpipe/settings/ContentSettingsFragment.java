@@ -1,5 +1,6 @@
 package org.schabi.newpipe.settings;
 
+import android.app.Activity;
 import android.content.Context;
 import android.content.Intent;
 import android.net.Uri;
@@ -9,24 +10,41 @@ import android.provider.Settings;
 import android.util.Log;
 import android.widget.Toast;
 
+import androidx.activity.result.ActivityResult;
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.appcompat.app.AppCompatDelegate;
 import androidx.core.os.LocaleListCompat;
 import androidx.preference.Preference;
 
+import org.schabi.newpipe.App;
 import org.schabi.newpipe.DownloaderImpl;
 import org.schabi.newpipe.R;
 import org.schabi.newpipe.extractor.NewPipe;
 import org.schabi.newpipe.player.helper.PlayerHelper;
+import org.schabi.newpipe.streams.io.NoFileManagerSafeGuard;
+import org.schabi.newpipe.streams.io.StoredFileHelper;
 import org.schabi.newpipe.util.Localization;
 import org.schabi.newpipe.util.image.ImageStrategy;
 import org.schabi.newpipe.util.image.PreferredImageQuality;
 
+import java.io.BufferedReader;
+import java.io.BufferedWriter;
+import java.io.File;
+import java.io.FileWriter;
+import java.io.IOException;
+import java.io.InputStreamReader;
 import java.util.Locale;
 
 import coil3.SingletonImageLoader;
 
 public class ContentSettingsFragment extends BasePreferenceFragment {
     private String youtubeRestrictedModeEnabledKey;
+    private final ActivityResultLauncher<Intent> requestImportCookiePathLauncher =
+        registerForActivityResult(
+            new ActivityResultContracts.StartActivityForResult(),
+            this::requestImportCookiePathResult
+        );
 
     @Override
     public void onCreatePreferences(final Bundle savedInstanceState, final String rootKey) {
@@ -36,6 +54,86 @@ public class ContentSettingsFragment extends BasePreferenceFragment {
 
         setupAppLanguagePreferences();
         setupImageQualityPref();
+        setupCookiePreferences();
+    }
+
+    private void setupCookiePreferences() {
+        final Preference cookieEnabledPref = requirePreference(R.string.cookie_enabled);
+        cookieEnabledPref.setOnPreferenceChangeListener((preference, newValue) -> {
+            final boolean enabled = (boolean) newValue;
+            App.Cookie.setCookies(enabled);
+
+            return true;
+        });
+
+        final Preference cookieImportPref = requirePreference(R.string.cookie_import);
+        cookieImportPref.setOnPreferenceClickListener(pref -> {
+            NoFileManagerSafeGuard.launchSafe(
+                requestImportCookiePathLauncher,
+                StoredFileHelper.getPicker(requireContext(), "text/*", null),
+                TAG,
+                requireContext()
+            );
+
+            return true;
+        });
+    }
+
+    private void requestImportCookiePathResult(final ActivityResult result) {
+        if (result.getResultCode() == Activity.RESULT_OK && result.getData() != null) {
+            final Uri lastImportDataUri = result.getData().getData();
+
+            final StoredFileHelper file = new StoredFileHelper(
+                requireContext(), result.getData().getData(), "text/*"
+            );
+
+            new androidx.appcompat.app.AlertDialog.Builder(requireActivity())
+                .setMessage(R.string.override_current_data)
+                .setPositiveButton(R.string.ok, (d, id) ->
+                    importCookies(file, lastImportDataUri))
+                .setNegativeButton(R.string.cancel, (d, id) ->
+                    d.cancel())
+                .show();
+        }
+    }
+
+    private void importCookies(final StoredFileHelper file, final Uri importDataUri) {
+        if (!file.existsAsFile()) {
+            return;
+        }
+
+        try {
+            final File tempFile = File.createTempFile(
+                "cookies_",
+                ".txt",
+                requireContext().getCacheDir()
+            );
+
+            try (
+                BufferedWriter writer =
+                    new BufferedWriter(new FileWriter(tempFile));
+                BufferedReader reader =
+                    new BufferedReader(
+                        new InputStreamReader(
+                            requireContext().getContentResolver().openInputStream(importDataUri)
+                        )
+                    )
+            ) {
+                final char[] buffer = new char[4096];
+                int count;
+
+                while ((count = reader.read(buffer)) != -1) {
+                    writer.write(buffer, 0, count);
+                }
+            }
+
+            if (tempFile.renameTo(App.AppFiles.getCookieFile())) {
+                App.Cookie.loadCookies(App.AppFiles.getCookieFile());
+                Toast.makeText(requireContext(), "Cookies loaded!", Toast.LENGTH_SHORT).show();
+            }
+        } catch (final IOException error) {
+            Log.e(TAG, "import cookie failed", error);
+        }
     }
 
     private void setupAppLanguagePreferences() {
