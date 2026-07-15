@@ -905,4 +905,11 @@
     <string name="api23_requirement_dialog_blogpost">Blogpost</string>
     <string name="cookie_enabled">cookie_enabled</string>
     <string name="cookie_import">cookie_import</string>
+    <string name="cookie_enabled_summary">Whether to enable cookies</string>
+    <string name="cookie_enabled_title">Enable cookies</string>
+    <string name="cookie_import_summary">Import Netscape HTTP Formatted cookies</string>
+    <string name="cookie_import_title">Import Cookies</string>
+    <string name="cookie_clear">cookie_clear</string>
+    <string name="cookie_clear_summary">Clear all the cookies stored</string>
+    <string name="cookie_clear_title">Clear Cookies</string>
 </resources>

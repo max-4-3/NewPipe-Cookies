@@ -136,6 +136,7 @@ open class App :
                 )
             )
         )
+        setCookies(prefs.getBoolean(getString(R.string.cookie_enabled), true))
 
         configureRxJavaErrorHandler()
 
@@ -315,6 +316,11 @@ open class App :
         @JvmStatic
         lateinit var instance: App
             private set
+
+        @JvmStatic
+        fun clearCookies(cookieFile: File?) {
+            cookieFile?.writeText("")
+        }
 
         @JvmStatic
         fun setCookies(enabled: Boolean) {

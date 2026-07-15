@@ -13,9 +13,12 @@ import android.widget.Toast;
 import androidx.activity.result.ActivityResult;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatDelegate;
 import androidx.core.os.LocaleListCompat;
 import androidx.preference.Preference;
+import androidx.preference.PreferenceManager;
 
 import org.schabi.newpipe.App;
 import org.schabi.newpipe.DownloaderImpl;
@@ -38,7 +41,8 @@ import java.util.Locale;
 
 import coil3.SingletonImageLoader;
 
-public class ContentSettingsFragment extends BasePreferenceFragment {
+public class ContentSettingsFragment extends BasePreferenceFragment
+    implements Preference.SummaryProvider<Preference> {
     private String youtubeRestrictedModeEnabledKey;
     private final ActivityResultLauncher<Intent> requestImportCookiePathLauncher =
         registerForActivityResult(
@@ -63,6 +67,11 @@ public class ContentSettingsFragment extends BasePreferenceFragment {
             final boolean enabled = (boolean) newValue;
             App.setCookies(enabled);
 
+            PreferenceManager.getDefaultSharedPreferences(requireContext())
+                .edit()
+                .putBoolean(getString(R.string.cookie_enabled), enabled)
+                .apply();
+
             return true;
         });
 
@@ -74,13 +83,23 @@ public class ContentSettingsFragment extends BasePreferenceFragment {
                 TAG,
                 requireContext()
             );
+            return true;
+        });
+        cookieImportPref.setSummaryProvider(this);
 
+        final Preference cookieClearPref = requirePreference(R.string.cookie_clear);
+        cookieClearPref.setOnPreferenceClickListener(pref -> {
+            App.clearCookies(App.AppFiles.getCookieFile());
+            cookieImportPref.setSummaryProvider(null);
+            cookieImportPref.setSummaryProvider(this);
             return true;
         });
     }
 
     private void requestImportCookiePathResult(final ActivityResult result) {
-        if (result.getResultCode() == Activity.RESULT_OK && result.getData() != null) {
+        if (result != null
+            && result.getResultCode() == Activity.RESULT_OK
+            && result.getData() != null) {
             final Uri lastImportDataUri = result.getData().getData();
 
             final StoredFileHelper file = new StoredFileHelper(
@@ -127,9 +146,14 @@ public class ContentSettingsFragment extends BasePreferenceFragment {
                 }
             }
 
+            final int before = App.totalCookies(App.AppFiles.getCookieFile());
             if (tempFile.renameTo(App.AppFiles.getCookieFile())) {
+                final int after = App.totalCookies(App.AppFiles.getCookieFile());
                 App.loadCookies(App.AppFiles.getCookieFile());
-                Toast.makeText(requireContext(), "Cookies loaded!", Toast.LENGTH_SHORT).show();
+                Toast.makeText(
+                        requireContext(),
+                        String.format("%s Cookies loaded!", after - before),
+                        Toast.LENGTH_SHORT).show();
             }
         } catch (final IOException error) {
             Log.e(TAG, "Import cookie failed", error);
@@ -205,5 +229,15 @@ public class ContentSettingsFragment extends BasePreferenceFragment {
             Localization.getPreferredLocalization(context),
             Localization.getPreferredContentCountry(context));
         PlayerHelper.resetFormat();
+    }
+
+    @Nullable
+    @Override
+    public CharSequence provideSummary(@NonNull final Preference preference) {
+        return String.format(
+            "%s%nTotal cookies: %s",
+            getString(R.string.cookie_import_summary),
+            App.totalCookies(App.AppFiles.getCookieFile())
+        );
     }
 }

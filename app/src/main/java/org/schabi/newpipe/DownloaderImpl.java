@@ -134,7 +134,8 @@ public final class DownloaderImpl extends Downloader {
             throws IOException, ReCaptchaException {
         final String httpMethod = request.httpMethod();
         final String url = request.url();
-        final Map<String, List<String>> headers = new HashMap<>(request.headers() != null ? request.headers() : new HashMap<>());
+        final Map<String, List<String>> headers = new HashMap<>(
+                request.headers() != null ? request.headers() : new HashMap<>());
         final byte[] dataToSend = request.dataToSend();
 
         RequestBody requestBody = null;

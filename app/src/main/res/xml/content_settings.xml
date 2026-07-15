@@ -68,16 +68,23 @@
 
     <Preference
         android:key="@string/cookie_import"
-        android:summary="Import NETScape Formatted cookies"
-        android:title="Import Cookies"
+        android:summary="@string/cookie_import_summary"
+        android:title="@string/cookie_import_title"
         app:singleLineTitle="true"
         app:iconSpaceReserved="false" />
 
     <SwitchPreferenceCompat
         android:defaultValue="true"
         android:key="@string/cookie_enabled"
-        android:summary="Whether to enable cookies"
-        android:title="Enable cookies"
+        android:summary="@string/cookie_enabled_summary"
+        android:title="@string/cookie_enabled_title"
+        app:singleLineTitle="true"
+        app:iconSpaceReserved="false" />
+
+    <Preference
+        android:key="@string/cookie_clear"
+        android:summary="@string/cookie_clear_summary"
+        android:title="@string/cookie_clear_title"
         app:singleLineTitle="true"
         app:iconSpaceReserved="false" />
 
