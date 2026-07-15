@@ -22,15 +22,19 @@ import io.reactivex.rxjava3.exceptions.OnErrorNotImplementedException
 import io.reactivex.rxjava3.exceptions.UndeliverableException
 import io.reactivex.rxjava3.functions.Consumer
 import io.reactivex.rxjava3.plugins.RxJavaPlugins
+import java.io.BufferedWriter
 import java.io.File
+import java.io.FileWriter
 import java.io.IOException
 import java.io.InterruptedIOException
+import java.io.PrintWriter
 import java.net.SocketException
 import kotlin.jvm.java
 import org.acra.ACRA.init
 import org.acra.ACRA.isACRASenderServiceProcess
 import org.acra.config.CoreConfigurationBuilder
 import org.schabi.newpipe.error.ReCaptchaActivity
+import org.schabi.newpipe.extractor.ExtractorJar
 import org.schabi.newpipe.extractor.NewPipe
 import org.schabi.newpipe.extractor.downloader.Downloader
 import org.schabi.newpipe.extractor.services.youtube.extractors.YoutubeStreamExtractor
@@ -43,9 +47,6 @@ import org.schabi.newpipe.util.StateSaver
 import org.schabi.newpipe.util.image.ImageStrategy
 import org.schabi.newpipe.util.image.PreferredImageQuality
 import org.schabi.newpipe.util.potoken.PoTokenProviderImpl
-import java.io.BufferedWriter
-import java.io.FileWriter
-import java.io.PrintWriter
 
 /*
  * Copyright (C) Hans-Christoph Steiner 2016 <hans@eds.org>
@@ -327,20 +328,33 @@ open class App :
             }
         }
 
+        @JvmStatic
+        fun totalCookies(cookieFile: File?): Int {
+            var total: Int = -1
+
+            if (cookieFile != null) {
+                total = ExtractorJar(cookieFile).size()
+            }
+
+            return total
+        }
+
         /*can be used to dump cookies to say a user provided file*/
         @JvmStatic
         fun dumpCookies(cookieFile: File?) {
             if (cookieFile != null) {
                 try {
                     PrintWriter(BufferedWriter(FileWriter(cookieFile))).use {
-                        it.print(buildString {
-                            appendLine("# Netscape HTTP Cookie file")
-                            appendLine("# Timestamp: ${System.currentTimeMillis()}")
-                            appendLine()
+                        it.print(
+                            buildString {
+                                appendLine("# Netscape HTTP Cookie file")
+                                appendLine("# Timestamp: ${System.currentTimeMillis()}")
+                                appendLine()
 
-                            NewPipe.dumpCookies(this)
-                            appendLine()
-                        })
+                                NewPipe.dumpCookies(this)
+                                appendLine()
+                            }
+                        )
                     }
                 } catch (err: IOException) {
                     Log.e(TAG, "Failed to dump cookies: $err", err)
