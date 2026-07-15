@@ -14,6 +14,7 @@ import org.schabi.newpipe.extractor.exceptions.ReCaptchaException;
 import org.schabi.newpipe.util.InfoCache;
 
 import java.io.IOException;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
@@ -133,7 +134,7 @@ public final class DownloaderImpl extends Downloader {
             throws IOException, ReCaptchaException {
         final String httpMethod = request.httpMethod();
         final String url = request.url();
-        final Map<String, List<String>> headers = request.headers();
+        final Map<String, List<String>> headers = new HashMap<>(request.headers() != null ? request.headers() : new HashMap<>());
         final byte[] dataToSend = request.dataToSend();
 
         RequestBody requestBody = null;
@@ -148,7 +149,13 @@ public final class DownloaderImpl extends Downloader {
 
         final String cookies = getCookies(url);
         if (!cookies.isEmpty()) {
-            requestBuilder.addHeader("Cookie", cookies);
+            List<String> cookieStr = headers.get("Cookie");
+            if (cookieStr == null) {
+                cookieStr = new ArrayList<>();
+            }
+
+            cookieStr.add(cookies);
+            headers.put("Cookie", cookieStr);
         }
 
         headers.forEach((headerName, headerValueList) -> {

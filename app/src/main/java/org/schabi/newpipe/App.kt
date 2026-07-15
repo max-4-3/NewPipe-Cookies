@@ -43,6 +43,9 @@ import org.schabi.newpipe.util.StateSaver
 import org.schabi.newpipe.util.image.ImageStrategy
 import org.schabi.newpipe.util.image.PreferredImageQuality
 import org.schabi.newpipe.util.potoken.PoTokenProviderImpl
+import java.io.BufferedWriter
+import java.io.FileWriter
+import java.io.PrintWriter
 
 /*
  * Copyright (C) Hans-Christoph Steiner 2016 <hans@eds.org>
@@ -69,16 +72,6 @@ open class App :
     var notificationsRequested = false
         private set
 
-    object AppFiles {
-        @JvmStatic
-        lateinit var cookieFile: File
-            private set
-
-        fun init(ctx: Context) {
-            cookieFile = File(ctx.filesDir, "cookies.txt")
-        }
-    }
-
     fun setNotificationsRequested() {
         notificationsRequested = true
     }
@@ -86,6 +79,11 @@ open class App :
     override fun attachBaseContext(base: Context?) {
         super.attachBaseContext(base)
         initACRA()
+    }
+
+    override fun onTerminate() {
+        super.onTerminate()
+        dumpCookies(AppFiles.cookieFile)
     }
 
     override fun onCreate() {
@@ -141,20 +139,6 @@ open class App :
         configureRxJavaErrorHandler()
 
         YoutubeStreamExtractor.setPoTokenProvider(PoTokenProviderImpl)
-    }
-
-    object Cookie {
-        @JvmStatic
-        fun setCookies(enabled: Boolean) {
-            NewPipe.setCookieEnabled(enabled)
-        }
-
-        @JvmStatic
-        fun loadCookies(cookieFile: File?) {
-            if (cookieFile != null) {
-                NewPipe.setCookieFile(cookieFile)
-            }
-        }
     }
 
     override fun newImageLoader(context: Context): ImageLoader = ImageLoader
@@ -313,6 +297,16 @@ open class App :
 
     protected open fun isDisposedRxExceptionsReported(): Boolean = false
 
+    object AppFiles {
+        @JvmStatic
+        lateinit var cookieFile: File
+            private set
+
+        fun init(ctx: Context) {
+            cookieFile = File(ctx.filesDir, "cookies.txt")
+        }
+    }
+
     companion object {
         const val PACKAGE_NAME: String = BuildConfig.APPLICATION_ID
         private val TAG = App::class.java.toString()
@@ -320,5 +314,38 @@ open class App :
         @JvmStatic
         lateinit var instance: App
             private set
+
+        @JvmStatic
+        fun setCookies(enabled: Boolean) {
+            NewPipe.setCookieEnabled(enabled)
+        }
+
+        @JvmStatic
+        fun loadCookies(cookieFile: File?) {
+            if (cookieFile != null) {
+                NewPipe.setCookieFile(cookieFile)
+            }
+        }
+
+        /*can be used to dump cookies to say a user provided file*/
+        @JvmStatic
+        fun dumpCookies(cookieFile: File?) {
+            if (cookieFile != null) {
+                try {
+                    PrintWriter(BufferedWriter(FileWriter(cookieFile))).use {
+                        it.print(buildString {
+                            appendLine("# Netscape HTTP Cookie file")
+                            appendLine("# Timestamp: ${System.currentTimeMillis()}")
+                            appendLine()
+
+                            NewPipe.dumpCookies(this)
+                            appendLine()
+                        })
+                    }
+                } catch (err: IOException) {
+                    Log.e(TAG, "Failed to dump cookies: $err", err)
+                }
+            }
+        }
     }
 }

@@ -61,7 +61,7 @@ public class ContentSettingsFragment extends BasePreferenceFragment {
         final Preference cookieEnabledPref = requirePreference(R.string.cookie_enabled);
         cookieEnabledPref.setOnPreferenceChangeListener((preference, newValue) -> {
             final boolean enabled = (boolean) newValue;
-            App.Cookie.setCookies(enabled);
+            App.setCookies(enabled);
 
             return true;
         });
@@ -98,7 +98,7 @@ public class ContentSettingsFragment extends BasePreferenceFragment {
     }
 
     private void importCookies(final StoredFileHelper file, final Uri importDataUri) {
-        if (!file.existsAsFile()) {
+        if (file == null || !file.existsAsFile()) {
             return;
         }
 
@@ -128,11 +128,11 @@ public class ContentSettingsFragment extends BasePreferenceFragment {
             }
 
             if (tempFile.renameTo(App.AppFiles.getCookieFile())) {
-                App.Cookie.loadCookies(App.AppFiles.getCookieFile());
+                App.loadCookies(App.AppFiles.getCookieFile());
                 Toast.makeText(requireContext(), "Cookies loaded!", Toast.LENGTH_SHORT).show();
             }
         } catch (final IOException error) {
-            Log.e(TAG, "import cookie failed", error);
+            Log.e(TAG, "Import cookie failed", error);
         }
     }
 
